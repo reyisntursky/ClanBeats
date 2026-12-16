@@ -245,9 +245,11 @@
         const albumArtImg = document.getElementById('album-art-img');
         const artPlaceholder = document.querySelector('.art-placeholder');
 
+        const COVER_EXTENSIONS = ['.jpg', '.png', '.webp'];
+
         // ─── Album Art Resolution ─────────────────────────────────────────
-        // Automatically matches JPG files in /covers/ or /tracks/ by track filename,
-        // falling back to Album_Cover.png when no matching JPG is present.
+        // Automatically matches JPG, PNG, and WebP files in /covers/ or /tracks/
+        // by track filename, falling back to Album_Cover.png when none is present.
         function getCoverCandidates(track) {
             const candidates = [];
             if (track.coverUrl) {
@@ -261,9 +263,11 @@
                     names.push(cleanBase);
                 }
                 names.forEach((name) => {
-                    const encoded = encodeURIComponent(name) + '.jpg';
-                    candidates.push(COVERS_FOLDER + encoded);
-                    candidates.push(TRACKS_FOLDER + encoded);
+                    const encodedBase = encodeURIComponent(name);
+                    COVER_EXTENSIONS.forEach((ext) => {
+                        candidates.push(COVERS_FOLDER + encodedBase + ext);
+                        candidates.push(TRACKS_FOLDER + encodedBase + ext);
+                    });
                 });
             }
             return [...new Set(candidates)];
