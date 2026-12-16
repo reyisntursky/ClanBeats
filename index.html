@@ -132,6 +132,8 @@
         // Self-contained: tracks are in the /tracks/ subfolder alongside index.html
         // ─────────────────────────────────────────────────────────────────────────
         const TRACKS_FOLDER = "tracks/";
+        const COVERS_FOLDER = "covers/";
+        const DEFAULT_ALBUM_COVER = "Album_Cover.png";
 
         const TRACK_FILES = [
             "angelic vocal.mp3",
@@ -240,6 +242,78 @@
         const progressFill = document.getElementById('progress-fill');
         const progressBg = document.getElementById('progress-bg');
         const displayTrackTitle = document.getElementById('display-track-title');
+        const albumArtImg = document.getElementById('album-art-img');
+        const artPlaceholder = document.querySelector('.art-placeholder');
+
+        // ─── Album Art Resolution ─────────────────────────────────────────
+        // Automatically matches JPG files in /covers/ or /tracks/ by track filename,
+        // falling back to Album_Cover.png when no matching JPG is present.
+        function getCoverCandidates(track) {
+            const candidates = [];
+            if (track.coverUrl) {
+                candidates.push(track.coverUrl);
+            }
+            if (track.filename) {
+                const baseName = track.filename.replace(/\.(wav|mp3)$/i, '');
+                const cleanBase = baseName.replace(/\s*-\s*\d+.*$/i, '').replace(/_/g, ' ').trim();
+                const names = [baseName];
+                if (cleanBase && cleanBase !== baseName) {
+                    names.push(cleanBase);
+                }
+                names.forEach((name) => {
+                    const encoded = encodeURIComponent(name) + '.jpg';
+                    candidates.push(COVERS_FOLDER + encoded);
+                    candidates.push(TRACKS_FOLDER + encoded);
+                });
+            }
+            return [...new Set(candidates)];
+        }
+
+        function showAlbumArt(src, altText) {
+            if (!albumArtImg) return;
+            albumArtImg.style.display = 'block';
+            if (artPlaceholder) artPlaceholder.style.display = 'none';
+            albumArtImg.alt = altText || 'ClanBeats Album Cover';
+            albumArtImg.src = src;
+        }
+
+        function updateAlbumArt(index) {
+            const track = TRACKS[index];
+            if (!track || !albumArtImg) return;
+
+            const altText = `${track.name} Album Cover`;
+
+            if (track.resolvedCoverUrl) {
+                showAlbumArt(track.resolvedCoverUrl, altText);
+                return;
+            }
+
+            showAlbumArt(DEFAULT_ALBUM_COVER, altText);
+
+            const candidates = getCoverCandidates(track);
+            let candidateIdx = 0;
+
+            function tryNextCandidate() {
+                if (candidateIdx >= candidates.length) {
+                    track.resolvedCoverUrl = DEFAULT_ALBUM_COVER;
+                    return;
+                }
+                const candidateUrl = candidates[candidateIdx++];
+                const probe = new Image();
+                probe.onload = () => {
+                    track.resolvedCoverUrl = candidateUrl;
+                    if (currentIndex === index) {
+                        showAlbumArt(candidateUrl, altText);
+                    }
+                };
+                probe.onerror = () => {
+                    tryNextCandidate();
+                };
+                probe.src = candidateUrl;
+            }
+
+            tryNextCandidate();
+        }
 
         // ─── Utilities ────────────────────────────────────────────────────
         function fmt(s) {
@@ -288,10 +362,11 @@
             currentIndex = index;
             const track = TRACKS[index];
 
-            // Update header title to current track name
+            // Update header title and album art to current track
             if (displayTrackTitle) {
                 displayTrackTitle.textContent = track.name;
             }
+            updateAlbumArt(index);
 
             audio.src = track.url;
             audio.load();
